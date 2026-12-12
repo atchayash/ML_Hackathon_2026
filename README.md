@@ -15,8 +15,8 @@ All measurements were collected from our own runs in Google Colab. The `nimblemi
 | P1: Bonus | `NM_gLaDiaToR21` | 2026-12-11 15:29 |
 | P2: Tell-Tale Clock | `CLOCKSNEVERLIEFRIEND` | 2026-12-11 16:22 |
 | P2: Bonus (timing-protected) | `NOISECANNOTHIDETRUTH` | 2026-12-11 16:30 |
-| P3: Fingerprints in the Noise | _TBD_ | _TBD_ |
-| P3: Bonus | _TBD_ | _TBD_ |
+| P3: Fingerprints in the Noise | `NM_oBsIdIaN` | 2026-12-12 14:18 |
+| P3: Bonus (customised API) | `NM_bAsAlT` | 2026-12-12 14:18 |
 
 ## Repository contents
 
@@ -24,7 +24,7 @@ All measurements were collected from our own runs in Google Colab. The `nimblemi
 |---|---|
 | `P1_WhosBehindTheAPI.ipynb` | Problem 1 notebook (T4 GPU), with all outputs |
 | `P2_TellTaleClock.ipynb` | Problem 2 notebook (CPU runtime), with all outputs |
-| `P3_FingerprintsInTheNoise.ipynb` | Problem 3 notebook (to be added) |
+| `P3_FingerprintsInTheNoise.ipynb` | Problem 3 notebook (T4 GPU), with all outputs |
 | `data/` | Raw timing measurements (`.npz`), where available |
 
 ---
@@ -91,6 +91,46 @@ Random delay can only **add** time. It cannot remove the label-specific work tha
 
 ---
 
-## Problem 3: Fingerprints in the Noise (adversarial fingerprinting)
-_To be added after release._
+## Problem 3: Fingerprints in the Noise (model fingerprinting with adversarial examples)
 
+**Answer (session-specific API order, because of the shuffle):** API 0 = `resnet18-beta`, API 1 = `resnet18-beta`, API 2 = `mobilenetv2`, API 3 = `resnet18-alpha`, API 4 = `vgg11-alpha`, API 5 = `vgg11-beta`
+**Bonus (customised seventh API):** derived from `vgg11-alpha`
+
+Candidates: `resnet18-alpha`, `resnet18-beta`, `vgg11-alpha`, `vgg11-beta`, `mobilenetv2`, `densenet40`. These include two twin pairs that share an architecture, so timing cannot separate them.
+
+### Method
+1. **Robust, specific adversarial sets.** For each candidate *t*, we ran L∞ PGD (30 steps, step size 1.5/255, ε just under 8/255) on the clean photos, maximising
+
+   `CE(f_t(T(x')), y) − λ · mean_{j≠t} CE(f_j(T(x')), y)`, with λ = 1,
+
+   where *T* is a random clean-up drawn at every step (Expectation over Transformation). The clean-ups were identity, 3×3 Gaussian blur, colour-depth reduction to 3–6 bits (straight-through gradient), Gaussian noise (σ = 0.02) and a random shift of up to ±2 px. The first term makes the image fool its own candidate. The second keeps all other candidates, including the twin, correct.
+2. **Firewall:** every crafted image stays within 8/255 of its source photo. This was checked in code before any API query, and no batch was refused.
+3. **Selection under the quota:** we crafted on 300 photos per candidate and scored each image by (own fooling rate − highest fooling rate on any other candidate), averaged over all clean-ups. We kept the 150 most specific images per candidate: 6 × 150 = 900 queries per API, within the 1,000 quota.
+4. **Offline fingerprint (no quota used):** fooling rates of each set on each candidate, averaged over clean-ups:
+
+| Set \ Model | resnet18-α | resnet18-β | vgg11-α | vgg11-β | mobilenetv2 | densenet40 |
+|---|---|---|---|---|---|---|
+| resnet18-alpha | **0.98** | 0.23 | 0.05 | 0.05 | 0.13 | 0.18 |
+| resnet18-beta | 0.33 | **0.98** | 0.05 | 0.06 | 0.17 | 0.19 |
+| vgg11-alpha | 0.11 | 0.09 | **0.97** | 0.40 | 0.12 | 0.12 |
+| vgg11-beta | 0.07 | 0.10 | 0.17 | **0.98** | 0.11 | 0.11 |
+| mobilenetv2 | 0.05 | 0.05 | 0.02 | 0.02 | **0.99** | 0.07 |
+| densenet40 | 0.07 | 0.10 | 0.02 | 0.03 | 0.09 | **0.98** |
+
+5. **Probing (one session, no reload, because of the shuffle):** we sent all 6 sets to each API through `predict` only and computed the fooling rate per set. Each API was assigned (a) the set that fooled it most and (b) the candidate whose offline fingerprint pattern was nearest in L1 distance. Both rules agreed for every API.
+
+### Probe results (fooling rate per set)
+| API | r18-α | r18-β | vgg-α | vgg-β | mbv2 | dn40 | → |
+|---|---|---|---|---|---|---|---|
+| 0 | 0.27 | **0.99** | 0.04 | 0.07 | 0.06 | 0.09 | resnet18-beta |
+| 1 | 0.11 | **1.00** | 0.01 | 0.00 | 0.00 | 0.01 | resnet18-beta |
+| 2 | 0.09 | 0.11 | 0.04 | 0.06 | **1.00** | 0.05 | mobilenetv2 |
+| 3 | **1.00** | 0.26 | 0.04 | 0.01 | 0.01 | 0.03 | resnet18-alpha |
+| 4 | 0.00 | 0.00 | **0.99** | 0.04 | 0.00 | 0.00 | vgg11-alpha |
+| 5 | 0.22 | 0.19 | 0.33 | **0.89** | 0.06 | 0.14 | vgg11-beta |
+| Bonus | 0.03 | 0.01 | **0.85** | 0.12 | 0.00 | 0.01 | vgg11-alpha |
+
+Quota used: 900 of 1,000 per API (including the bonus API).
+
+### Bonus
+The customised API is a modified copy of one candidate, which weakens its fingerprint (its strongest fooling rate is 0.85, against 0.99–1.00 for the unmodified APIs). The pattern still points to a single parent: the vgg11-alpha set fooled it 85% of the time, while every other set stayed at or below 12%. The customised model was therefore derived from **vgg11-alpha**, which `check_bonus` confirmed.
