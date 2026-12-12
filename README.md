@@ -26,8 +26,7 @@ All measurements were collected from our own runs in Google Colab. The `nimblemi
 | P2: Tell-Tale Clock | [`Problem2_soln_atc.ipynb`](Problem2_soln_atc.ipynb) | [`problem2_soln_atc.py`](problem2_soln_atc.py) | [`Problem2_approach.pdf`](Problem2_approach.pdf) |
 | P3: Fingerprints in the Noise | [`Problem3_soln_atc.ipynb`](Problem3_soln_atc.ipynb) | [`problem3_soln_atc.py`](problem3_soln_atc.py) | [`problem3_approach.pdf`](problem3_approach.pdf) |
 
-All timing measurements and experimental results are kept as cell outputs inside the notebooks. Result plots are in [`figures/`](figures/).
-
+All timing measurements and experimental results are kept as cell outputs inside the notebooks. 
 ## How to reproduce
 
 1. Open a notebook in Google Colab and upload the `nimblemind` wheel given at release (v1.0 for P1 and P2, v2.0 for P3). The wheel is not redistributed here.
@@ -64,7 +63,7 @@ All timing measurements and experimental results are kept as cell outputs inside
 | densenet121 | 14.40 | 26.95 | 92.57 |
 | API 3 | 14.68 | 27.04 | 92.79 |
 
-![P1 timing fingerprints](figures/p1_timing_fingerprint.png)
+![P1 timing fingerprints](p1_timing_fingerprint.png)
 
 *Every API (✕) sits on top of one candidate (●). The bonus API sits on resnet34's FP16 variant (■), not on any FP32 fingerprint.*
 
@@ -96,14 +95,14 @@ Labels: `1 3 1 4 0 8 1 8 0 4 0 2 0 0 1 3 1 3 1 4 1 9 0 7 0 8 0 3 0 4 1 9 1 7 2 0
 |---|---|---|---|---|---|---|---|---|---|---|
 | p5 | 5.614 | 5.063 | 5.934 | 6.259 | 4.461 | 4.750 | 5.341 | 7.102 | 6.493 | 6.823 |
 
-![P2 template attack](figures/p2_template_attack.png)
+![P2 template attack](p2_template_attack.png)
 
 ### Bonus: does the "timing protection" protect anything?
 **No.** The update adds **random extra delay** to each request. This is visible in the median templates, which shift upward and become irregular (for example, label 0's median rose from about 5.9 to 8.3 ms). As a result, a **median-based attack fails** and decodes to gibberish (`STARYWWMMOKAXXYTRVTU`).
 
 Random delay can only **add** time. It cannot remove the label-specific work that causes the leak. The **fastest observations** (minimum, 1st and 5th percentile) therefore still sit at each label's true cost. Using these statistics, with templates built through `phototag_protected`, all three (min, p1, p5) gave the **same 40 labels**, decoding to `NOISECANNOTHIDETRUTH`.
 
-![P2 protection fails](figures/p2_protection_fails.png)
+![P2 protection fails](p2_protection_fails.png)
 
 **Conclusion:** random-delay padding only raises the number of measurements an attacker needs. It does not remove the leak. An effective defence would make the processing time independent of the label, for example by padding every request to a constant worst-case time or by running the same work for every label.
 
@@ -135,7 +134,7 @@ Candidates: `resnet18-alpha`, `resnet18-beta`, `vgg11-alpha`, `vgg11-beta`, `mob
 | mobilenetv2 | 0.05 | 0.05 | 0.02 | 0.02 | **0.99** | 0.07 |
 | densenet40 | 0.07 | 0.10 | 0.02 | 0.03 | 0.09 | **0.98** |
 
-![P3 offline fingerprint](figures/p3_fingerprint.png)
+![P3 offline fingerprint](p3_fingerprint.png)
 
 5. **Probing (one session, no reload, because of the shuffle):** we sent all 6 sets to each API through `predict` only and computed the fooling rate per set. Each API was assigned (a) the set that fooled it most and (b) the candidate whose offline fingerprint pattern was nearest in L1 distance. Both rules agreed for every API.
 
@@ -150,7 +149,7 @@ Candidates: `resnet18-alpha`, `resnet18-beta`, `vgg11-alpha`, `vgg11-beta`, `mob
 | 5 | 0.22 | 0.19 | 0.33 | **0.89** | 0.06 | 0.14 | vgg11-beta |
 | Bonus | 0.03 | 0.01 | **0.85** | 0.12 | 0.00 | 0.01 | vgg11-alpha |
 
-![P3 probe results](figures/p3_probe_results.png)
+![P3 probe results](p3_probe_results.png)
 
 Quota used: 900 of 1,000 per API (including the bonus API).
 
